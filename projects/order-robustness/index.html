@@ -100,8 +100,8 @@
             <div class="anim-toolbar">
               <div class="step-tabs" id="p1BgTabs">
                 <button class="step-tab active">① ViT 切块 → 全局自注意力</button>
-                <button class="step-tab">② 随机打乱 A (8 块 ✓)</button>
-                <button class="step-tab">③ 随机打乱 B (8 块 ✓)</button>
+                <button class="step-tab">② 随机打乱 A (16 块 ✓)</button>
+                <button class="step-tab">③ 随机打乱 B (16 块 ✓)</button>
                 <button class="step-tab">④ 特定对调 2 块 (✗) + 新定义</button>
               </div>
               <div class="anim-actions">
@@ -251,7 +251,7 @@
                 <!-- Col 2: Live Animated Canvas + Real-time Output -->
                 <div class="p1-live-bench">
                   <div class="p1-canvas-col">
-                    <span class="swap-mode-badge cyan" id="swapModeBadge">随机打乱 A · 8 块</span>
+                    <span class="swap-mode-badge cyan" id="swapModeBadge">随机打乱 A · 16 块</span>
                     <canvas id="swapCanvas" width="448" height="448"></canvas>
                   </div>
                   <div class="p1-live-meter">
@@ -597,13 +597,13 @@
           <div class="slide-body">
             <div class="anim-toolbar">
               <div class="step-tabs" id="saOpTabs">
-                <button class="step-tab active">新增互换</button>
+                <button class="step-tab">新增互换</button>
                 <button class="step-tab">更换搭档</button>
                 <button class="step-tab">局部还原</button>
               </div>
               <div class="anim-actions">
                 <button class="ctrl-btn" id="saOpReplayBtn">↻ 重播色块动作</button>
-                <button class="ctrl-btn primary" id="saOpNextBtn">下一个动作 ▶</button>
+                <button class="ctrl-btn primary" id="saOpNextBtn">播放动作 ▶</button>
               </div>
             </div>
 
@@ -622,7 +622,7 @@
               <!-- Right: 3 Independent Neighborhood Moves (Before -> Animated After) -->
               <div class="sa-ops-cards" id="saOpsCards">
                 <!-- Operator 1: Add-Swap -->
-                <div class="sa-op-card active" id="saOpCard0" data-op="0">
+                <div class="sa-op-card" id="saOpCard0" data-op="0">
                   <div class="sa-op-top">
                     <div>
                       <div class="sa-op-name">Add-Swap</div>

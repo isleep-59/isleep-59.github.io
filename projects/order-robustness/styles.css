@@ -1899,7 +1899,15 @@ html, body {
 }
 
 .sa-board2x2.live {
+  background: #f8fafc;
+  border-style: dashed;
+  border-color: #cbd5e1;
+  transition: background 0.25s ease, border-color 0.25s ease;
+}
+
+.sa-board2x2.live.played {
   background: #ecfdf5;
+  border-style: solid;
   border-color: #6ee7b7;
 }
 
