@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" href="data:," />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>视觉模型空间鲁棒性探究 — 完整汇报 Slides (Part 1–3)</title>
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="deck-viewport">
+    <div class="stage-holder" id="stageHolder">
+      <div class="deck-stage">
+
+        <!-- ==================== SLIDE 1: 极简视觉封面 ==================== -->
+        <section class="slide p1-cover-slide active" data-slide="0">
+          <div class="cover-topbar">
+            <div class="course-tag">CSE5025 · 组合优化课程项目汇报</div>
+            <span class="page-num">01 / 10</span>
+          </div>
+
+          <div class="p1-cover-main">
+            <!-- Left: Big Title + 3 Keyword Anchors + Clean 3-Person Roster -->
+            <div class="p1-cover-left">
+              <div class="p1-title-block">
+                <h1 class="p1-h1">视觉模型空间鲁棒性探究</h1>
+                <p class="p1-en">Worst-Case Spatial Robustness via Bounded Patch Permutation</p>
+                <div class="p1-key-tags">
+                  <span class="p1-ktag blue">0 像素修改</span>
+                  <span class="p1-ktag cyan">14×14 拼图重排</span>
+                  <span class="p1-ktag red">离散 0-1 组合优化</span>
+                </div>
+              </div>
+
+              <div class="p1-team-list">
+                <div class="p1-team-row active">
+                  <span class="p1-t-idx">01</span>
+                  <span class="p1-t-name">王士榤</span>
+                  <span class="p1-t-role">问题背景 · 0-1 规划建模 · 复杂度分析</span>
+                </div>
+                <div class="p1-team-row">
+                  <span class="p1-t-idx">02</span>
+                  <span class="p1-t-name">毕梓煊</span>
+                  <span class="p1-t-role">单链局部搜索 · 保界模拟退火 (SA)</span>
+                </div>
+                <div class="p1-team-row">
+                  <span class="p1-t-idx">03</span>
+                  <span class="p1-t-name">汪鑫</span>
+                  <span class="p1-t-role">种群演化 · 稀疏混合遗传算法与实证</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Pure High-Impact Visual Hook (No Paragraphs) -->
+            <div class="p1-hero-showcase">
+              <div class="p1-hero-head">
+                <span>DeiT-T/16 · ImageNet 真实样本</span>
+                <span class="vis-tag">196 块仅对调 2 块 ($k^* = 2$)</span>
+              </div>
+
+              <div class="p1-hero-pair">
+                <div class="p1-hero-fig">
+                  <div class="p1-img-frame">
+                    <img src="assets/collie_clean_224.png" alt="原图" />
+                  </div>
+                  <span class="pred-pill ok big">Border collie · 75.1% ✓</span>
+                </div>
+
+                <div class="p1-hero-mid">
+                  <span class="p1-mid-top">仅换 1 对块</span>
+                  <svg width="56" height="24" viewBox="0 0 56 24" fill="none">
+                    <path d="M3 12H49M49 12L40 4M49 12L40 20" stroke="#dc2626" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span class="p1-mid-bot">99% 画面未动</span>
+                </div>
+
+                <div class="p1-hero-fig">
+                  <div class="p1-img-frame bad">
+                    <img src="assets/collie_worst_k2_224.png" alt="仅对调2块" />
+                    <div class="patch-marker" style="top:calc(200%/14);left:calc(400%/14);"></div>
+                    <div class="patch-marker" style="top:calc(900%/14);left:calc(600%/14);"></div>
+                  </div>
+                  <span class="pred-pill err big">Appenzeller · 31.9% ✗</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SLIDE 2: 背景机制 + 交换动画 + 问题定义 ==================== -->
+        <section class="slide p1-tight-slide" data-slide="1">
+          <div class="slide-top">
+            <span class="section-pill">01 问题背景与定义 · 王士榤</span>
+            <span class="page-num">02 / 10</span>
+          </div>
+          <h2 class="slide-title">ViT 图像块机制：从“随机打乱假象”到最坏空间鲁棒性</h2>
+
+          <div class="slide-body">
+            <div class="anim-toolbar">
+              <div class="step-tabs" id="p1BgTabs">
+                <button class="step-tab active">① ViT 切块 → 全局自注意力</button>
+                <button class="step-tab">② 随机打乱 A (8 块 ✓)</button>
+                <button class="step-tab">③ 随机打乱 B (8 块 ✓)</button>
+                <button class="step-tab">④ 特定对调 2 块 (✗) + 新定义</button>
+              </div>
+              <div class="anim-actions">
+                <button class="ctrl-btn" id="p1BgReplayBtn">↻ 重播</button>
+                <button class="ctrl-btn primary" id="p1BgNextBtn">下一步 ▶</button>
+              </div>
+            </div>
+
+            <!-- Stage A (Step 0): Pure Visual ViT Patch -> Token -> Global Self-Attention -> Class Diagram -->
+            <div class="p1-vit-visual" id="p1StageVit">
+              <div class="p1-vit-card">
+                <div class="p1-vc-tag">1. 图像切分网格</div>
+                <div class="patch-grid-4x4 split" id="vitGrid4x4"></div>
+                <div class="p1-vc-pill">$14 \times 14 = 196$ Patches</div>
+              </div>
+
+              <div class="p1-big-arr">→</div>
+
+              <div class="p1-vit-card center">
+                <div class="p1-vc-tag">2. Token 位置编码与全局自注意力</div>
+                <div class="p1-single-attn-panel" id="vitAttnStage">
+                  <div class="p1-sub-step-bar">
+                    <span class="p1-sub-step-lbl">Patch 线性嵌入 + 槽位位置编码 $\text{Pos}_i$</span>
+                    <span class="p1-sub-step-meta">$1 + 196$ Tokens</span>
+                  </div>
+
+                  <!-- Single Token Row + Directly Attached Global Self-Attention SVG (0px gap) -->
+                  <div class="p1-token-attn-group">
+                    <div class="token-row aligned-7 single-main-row" id="vitTokenRow"></div>
+
+                    <svg class="p1-attn-svg-single" id="vitAttnSvg" viewBox="0 0 448 206" aria-label="单排 Token 全局自注意力与 CLS 汇聚示意图">
+                      <!-- Direct connector stems attached flush to the bottom edge of each Token card -->
+                      <g stroke-width="2.2" stroke-linecap="round">
+                        <line x1="31" y1="0" x2="31" y2="12" stroke="#f59e0b" />
+                        <line x1="101" y1="0" x2="101" y2="12" stroke="#60a5fa" />
+                        <line x1="171" y1="0" x2="171" y2="12" stroke="#60a5fa" />
+                        <line x1="241" y1="0" x2="241" y2="12" stroke="#60a5fa" />
+                        <line x1="311" y1="0" x2="311" y2="12" stroke="#60a5fa" />
+                        <line x1="417" y1="0" x2="417" y2="12" stroke="#60a5fa" />
+                      </g>
+
+                      <!-- Background all-pairs under-token U-arcs (populated by slides.js) -->
+                      <g id="vitAttnAllMesh"></g>
+
+                      <!-- Highlighted Patch-to-Patch Global Self-Attention U-Arcs (Blue) -->
+                      <g class="p1-attn-beams-patch" fill="none" stroke-linecap="round">
+                        <!-- Long-range global self-attention Pos 1 <-> Pos 196 -->
+                        <path d="M 101 13 C 120 82, 398 82, 417 13" stroke="#3b82f6" stroke-width="1.9" stroke-dasharray="5 3" stroke-opacity="0.65" />
+                        <!-- Medium cross-patch arcs -->
+                        <path d="M 101 13 C 110 44, 162 44, 171 13" stroke="#3b82f6" stroke-width="1.9" stroke-opacity="0.58" />
+                        <path d="M 171 13 C 190 61, 292 61, 311 13" stroke="#3b82f6" stroke-width="2.2" stroke-opacity="0.68" />
+                        <!-- Strong mutual self-attention Pos 2 <-> Pos 3 -->
+                        <path d="M 171 13 C 180 48, 232 48, 241 13" stroke="#2563eb" stroke-width="3.3" stroke-opacity="0.88" />
+                      </g>
+
+                      <!-- Weighted [CLS] Global Feature Aggregation Beams (Amber, thickness = attention weight) -->
+                      <g class="p1-attn-beams-cls" fill="none" stroke-linecap="round">
+                        <path d="M 101 13 C 101 82, 58 114, 58 156" stroke="#fbbf24" stroke-width="1.45" stroke-opacity="0.52" />
+                        <path d="M 417 13 C 345 58, 130 106, 126 156" stroke="#fbbf24" stroke-width="1.5" stroke-opacity="0.52" />
+                        <path d="M 311 13 C 282 72, 112 112, 110 156" stroke="#f59e0b" stroke-width="2.2" stroke-opacity="0.70" />
+                        <path d="M 31 13 C 31 76, 36 116, 38 156" stroke="#f59e0b" stroke-width="2.6" stroke-opacity="0.84" />
+                        <path d="M 171 13 C 168 84, 76 114, 76 156" stroke="#ea580c" stroke-width="3.5" stroke-opacity="0.90" />
+                        <path d="M 241 13 C 228 82, 94 114, 94 156" stroke="#d97706" stroke-width="4.3" stroke-opacity="0.95" />
+                      </g>
+
+                      <!-- Anchor dots right below each of the 6 Token cards -->
+                      <g>
+                        <circle cx="31" cy="13" r="4.8" fill="#fef3c7" stroke="#d97706" stroke-width="2.1" />
+                        <circle cx="101" cy="13" r="4.5" fill="#dbeafe" stroke="#2563eb" stroke-width="2" />
+                        <circle cx="171" cy="13" r="4.5" fill="#dbeafe" stroke="#2563eb" stroke-width="2" />
+                        <circle cx="241" cy="13" r="4.5" fill="#dbeafe" stroke="#2563eb" stroke-width="2" />
+                        <circle cx="311" cy="13" r="4.5" fill="#dbeafe" stroke="#2563eb" stroke-width="2" />
+                        <circle cx="417" cy="13" r="4.5" fill="#dbeafe" stroke="#2563eb" stroke-width="2" />
+                      </g>
+
+                      <!-- Clean Global Self-Attention Module Badge in the open curve-free pocket -->
+                      <g>
+                        <rect x="242" y="90" width="200" height="50" rx="10" fill="#f8fbff" stroke="#93c5fd" stroke-width="1.5" />
+                        <text x="256" y="110" font-size="12.5" font-weight="800" fill="#1e3a8a">全局自注意力</text>
+                        <rect x="352" y="96.5" width="76" height="18.5" rx="5.5" fill="#dbeafe" />
+                        <text x="390" y="109.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1d4ed8">共 12 层</text>
+                        <text x="342" y="131" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#334155">Softmax(QKᵀ / √d) · V</text>
+                      </g>
+
+                      <!-- Aggregated [CLS] Global Feature Node + Horizontal Readout Arrow to Classifier -->
+                      <g>
+                        <rect x="12" y="156" width="138" height="28" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="2" />
+                        <text x="81" y="174" text-anchor="middle" font-size="11.5" font-weight="800" fill="#92400e">汇聚全局特征 [CLS]</text>
+
+                        <path d="M 150 170 L 440 170" fill="none" stroke="#d97706" stroke-width="2.4" stroke-linecap="round" />
+                        <path d="M 433 165 L 443 170 L 433 175" fill="none" stroke="#d97706" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+
+                        <rect x="226" y="159.5" width="150" height="21" rx="10.5" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.4" />
+                        <text x="301" y="173.5" text-anchor="middle" font-size="10.8" font-weight="800" fill="#92400e">仅取 [CLS] 送入分类头</text>
+                      </g>
+                    </svg>
+                  </div>
+
+                  <div class="p1-attn-legend">
+                    <span class="p1-al-item"><i class="p1-al-swatch blue"></i>Token 两两全局自注意力</span>
+                    <span class="p1-al-item"><i class="p1-al-swatch amber"></i>[CLS] 按权重汇聚全图特征（线粗 = 权重高）</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="p1-big-arr">→</div>
+
+              <div class="p1-vit-card">
+                <div class="p1-vc-tag">3. [CLS] 分类头 · Top-3 概率</div>
+                <div class="cls-output-box lit" style="width:100%;" id="vitOutputBox">
+                  <div class="prob-item top">
+                    <div class="prob-head">
+                      <span>Border collie</span>
+                      <span style="color:#059669;font-family:'JetBrains Mono',monospace;">75.1%</span>
+                    </div>
+                    <div class="prob-bar-bg"><div class="prob-bar-fill" style="width:75.1%;"></div></div>
+                  </div>
+                  <div class="prob-item">
+                    <div class="prob-head">
+                      <span>collie</span>
+                      <span style="font-family:'JetBrains Mono',monospace;">6.3%</span>
+                    </div>
+                    <div class="prob-bar-bg"><div class="prob-bar-fill" style="width:6.3%;"></div></div>
+                  </div>
+                  <div class="prob-item">
+                    <div class="prob-head">
+                      <span>Cardigan</span>
+                      <span style="font-family:'JetBrains Mono',monospace;">4.7%</span>
+                    </div>
+                    <div class="prob-bar-bg"><div class="prob-bar-fill" style="width:4.7%;"></div></div>
+                  </div>
+                  <div class="verdict-tag">✓ 原始顺序高置信度分对</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Stage B (Steps 1..3): Live Swap Simulator + Visual Controls + 4-Pill Definition -->
+            <div class="p1-swap-visual" id="p1StageSwap" style="display:none;">
+              <div class="p1-swap-bench">
+                <!-- Col 1: Clean Reference -->
+                <div class="p1-ref-card">
+                  <div class="p1-mini-lbl">原图基准 ($k = 0$)</div>
+                  <img src="assets/collie_clean_224.png" alt="原图" />
+                  <span class="pred-pill ok">Border collie · 75.1% ✓</span>
+                </div>
+
+                <!-- Col 2: Live Animated Canvas + Real-time Output -->
+                <div class="p1-live-bench">
+                  <div class="p1-canvas-col">
+                    <span class="swap-mode-badge cyan" id="swapModeBadge">随机打乱 A · 8 块</span>
+                    <canvas id="swapCanvas" width="448" height="448"></canvas>
+                  </div>
+                  <div class="p1-live-meter">
+                    <div class="sim-result-card" id="simResultCard">
+                      <div class="p1-mini-lbl">DeiT-T/16 实时预测</div>
+                      <div class="sim-status-banner" id="simStatusBanner">✓ 与原图一致</div>
+                      <div id="simProbList" style="display:flex;flex-direction:column;gap:8px;"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Col 3: Direct Data Contrast Proving Random Average != Worst-Case Boundary -->
+                <div class="p1-evidence-col">
+                  <div class="p1-data-compare-card" id="p1DataCompareBox">
+                    <div class="p1-dc-head">
+                      <span>DeiT-T/16 实测准确率对比</span>
+                      <span class="p1-ev-tag cyan">同为 $K = 16$ 块上限</span>
+                    </div>
+
+                    <div class="p1-dc-row">
+                      <div class="p1-dc-meta">
+                        <span>随机打乱平均 <sup class="p1-cite-sup">[1]</sup></span>
+                        <strong class="cyan-txt">94.2%</strong>
+                      </div>
+                      <div class="p1-dc-track">
+                        <div class="p1-dc-fill cyan" style="width:94.2%;"></div>
+                      </div>
+                      <div class="p1-cite-line" title='[1] Naseer et al., "Intriguing Properties of Vision Transformers", NeurIPS 2021'>
+                        [1] Naseer et al., <em>"Intriguing Properties of Vision..."</em>, NeurIPS 2021.
+                      </div>
+                    </div>
+
+                    <div class="p1-dc-row worst-row">
+                      <div class="p1-dc-meta">
+                        <span><strong>最坏排列边界</strong> <small>(定向搜索)</small></span>
+                        <strong class="red-txt">38.0%</strong>
+                      </div>
+                      <div class="p1-dc-track">
+                        <div class="p1-dc-fill red" style="width:38.0%;"></div>
+                      </div>
+                    </div>
+
+                    <div class="p1-dc-chips">
+                      <span class="p1-dc-chip red">准确率断崖暴跌 $-56.2\%$</span>
+                      <span class="p1-dc-chip">21% 样本仅换 2 块即错</span>
+                    </div>
+                  </div>
+
+                  <div class="p1-verdict-card" id="p1VerdictBox">
+                    <div class="p1-circle-wrap">
+                      <svg class="p1-circle-svg" viewBox="0 0 340 68" fill="none" preserveAspectRatio="none">
+                        <path d="M14 35C12 13 88 5 174 6C262 7 330 15 329 35C328 55 256 63 168 62C78 61 13 52 20 30" stroke="#dc2626" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 3"/>
+                      </svg>
+                      <div class="p1-verdict-main">随机平均 $\neq$ 最坏脆弱边界！</div>
+                    </div>
+                    <div class="p1-verdict-tags">
+                      <span>随机采样 $\approx$ 撞不中弱点</span>
+                      <span>→</span>
+                      <strong>最坏搜索 = 真实鲁棒下界</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Bottom 4 Keyword Definition Badges (Replaces entire old Slide 4!) -->
+              <div class="p1-def-strip" id="p1DefStrip">
+                <div class="p1-def-pill">
+                  <span class="p1-dp-tag">约束 1</span>
+                  <div class="p1-dp-main">0 像素修改</div>
+                  <div class="p1-dp-sub">纯双射位置重排</div>
+                </div>
+                <div class="p1-def-pill">
+                  <span class="p1-dp-tag">约束 2</span>
+                  <div class="p1-dp-main">错位上限 $k \le K$</div>
+                  <div class="p1-dp-sub">主实验 $K = 16 / 196$</div>
+                </div>
+                <div class="p1-def-pill">
+                  <span class="p1-dp-tag">约束 3</span>
+                  <div class="p1-dp-main">推理预算 $\le Q$</div>
+                  <div class="p1-dp-sub">$Q = 2,000$ 次前向/图</div>
+                </div>
+                <div class="p1-def-pill metric">
+                  <span class="p1-dp-tag">鲁棒性指标</span>
+                  <div class="p1-dp-main">$\text{ASR}\uparrow$ · 最少块数 $k^*\downarrow$</div>
+                  <div class="p1-dp-sub">攻破比例越高 / $k^*$ 越小越脆弱</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SLIDE 3: 0-1 置换矩阵数学建模 ==================== -->
+        <section class="slide p1-tight-slide" data-slide="2">
+          <div class="slide-top">
+            <span class="section-pill">02 数学建模 · 王士榤</span>
+            <span class="page-num">03 / 10</span>
+          </div>
+          <h2 class="slide-title">数学建模：以 0-1 置换矩阵为变量的非线性整数规划</h2>
+
+          <div class="slide-body">
+            <div class="p1-math-grid">
+              <!-- Left: Visual Permutation Matrix + 3 Clean Keyword Formulas -->
+              <div class="p1-math-card">
+                <div class="p1-mc-head">
+                  <span>1. 决策变量：$0\text{-}1$ 置换矩阵 $X \in \{0,1\}^{N\times N}$</span>
+                  <span class="p1-mc-chip">$P_X = X \cdot P_{\text{orig}}$</span>
+                </div>
+
+                <div class="p1-big-matrix-box">
+                  <div class="p1-mat-eq">
+                    $$\underbrace{\begin{bmatrix}0 & \color{#dc2626}{\mathbf{1}} & 0 & 0\\ \color{#dc2626}{\mathbf{1}} & 0 & 0 & 0\\ 0 & 0 & 1 & 0\\ 0 & 0 & 0 & 1\end{bmatrix}}_{X} \begin{bmatrix}p_1\\p_2\\p_3\\p_4\end{bmatrix} = \begin{bmatrix}\color{#dc2626}{\mathbf{p_2}}\\\color{#dc2626}{\mathbf{p_1}}\\p_3\\p_4\end{bmatrix}$$
+                  </div>
+                  <div class="p1-mat-legend">
+                    <span class="p1-ml-chip">对角线 $x_{ii}=1$：<strong>原位不动</strong></span>
+                    <span class="p1-ml-chip red">非对角 $x_{ij}=1$：<strong>块 $j \to$ 槽 $i$</strong></span>
+                  </div>
+                </div>
+
+                <div class="p1-c-pills">
+                  <div class="p1-cp-row">
+                    <span class="p1-cp-eq">$x_{ij} \in \{0, 1\}$</span>
+                    <span class="p1-cp-tag">0-1 二元指派</span>
+                  </div>
+                  <div class="p1-cp-row">
+                    <span class="p1-cp-eq">$\sum_{j=1}^N x_{ij} = 1,\;\; \sum_{i=1}^N x_{ij} = 1$</span>
+                    <span class="p1-cp-tag">一坑一块 · 双射守恒</span>
+                  </div>
+                  <div class="p1-cp-row">
+                    <span class="p1-cp-eq">$k(X) = N - \sum_{i=1}^N x_{ii}$</span>
+                    <span class="p1-cp-tag">错位块数计数</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right: Nonlinear Margin Objective + Dual Problem Formulations -->
+              <div class="p1-math-card">
+                <div class="p1-mc-head">
+                  <span>2. 非线性网络目标与两类优化问题</span>
+                  <span class="p1-mc-chip">查询上限 $\le Q$</span>
+                </div>
+
+                <div class="p1-obj-visual">
+                  <div class="p1-ov-top">
+                    <span>分类逆转目标（错对分差 Margin）</span>
+                    <span class="p1-ov-flip">$\mathcal{L}(X) > 0 \iff \text{预测翻错 ✗}$</span>
+                  </div>
+                  <div class="p1-ov-eq">
+                    $$\mathcal{L}(X) = \max_{c \neq y} f(X P_{\text{orig}})_c - f(X P_{\text{orig}})_{y}$$
+                  </div>
+                </div>
+
+                <div class="p1-prob-box prob-a">
+                  <div class="p1-pb-top">
+                    <span class="sa-h-tag prob-a">Problem A</span>
+                    <strong>固定块数预算 $K$ · 最大化分类误差</strong>
+                    <span class="p1-pb-meta">主实验 $K = 16$</span>
+                  </div>
+                  <div class="p1-pb-eq">
+                    $$\max_{X \in \{0,1\}^{N\times N}} \; \mathcal{L}(X) \quad \text{s.t.} \;\; k(X) \le K$$
+                  </div>
+                </div>
+
+                <div class="p1-prob-box prob-b">
+                  <div class="p1-pb-top">
+                    <span class="sa-h-tag prob-b">Problem B</span>
+                    <strong>不锁死上限 · 最小翻转块数 $k^*$</strong>
+                    <span class="p1-pb-meta">$k^* \in \{2,\dots,N\}$</span>
+                  </div>
+                  <div class="p1-pb-eq">
+                    $$k^* = \min_{X \in \{0,1\}^{N\times N}} \; k(X) \quad \text{s.t.} \;\; \mathcal{L}(X) > 0$$
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SLIDE 4: 复杂度、QAP 图解与求解路线选型 ==================== -->
+        <section class="slide p1-tight-slide" data-slide="3">
+          <div class="slide-top">
+            <span class="section-pill">03 复杂度与方法选型 · 王士榤</span>
+            <span class="page-num">04 / 10</span>
+          </div>
+          <h2 class="slide-title">复杂度与方法选型：组合爆炸、QAP 归约与常规方法局限</h2>
+
+          <div class="slide-body">
+            <!-- Top Half: Visual Scale Bars + Bipartite QAP Diagram -->
+            <div class="p1-comp-top">
+              <!-- Left: Combinatorial Explosion Visual Scale -->
+              <div class="p1-scale-card">
+                <div class="p1-sc-head">
+                  <span>有界错排空间 ($N = 196$)</span>
+                  <span class="p1-sc-eq">$|\mathcal{B}_K| = \sum_{k=0}^K \binom{N}{k} D_k$</span>
+                </div>
+                <div class="p1-bars-stack">
+                  <div class="p1-sbar-row">
+                    <span class="p1-sb-lbl">允许查询 $Q$</span>
+                    <div class="p1-sb-track"><div class="p1-sb-fill q" style="width:5%;"></div></div>
+                    <span class="p1-sb-num">$2 \times 10^{3}$</span>
+                  </div>
+                  <div class="p1-sbar-row">
+                    <span class="p1-sb-lbl">$K = 4$ (2 对)</span>
+                    <div class="p1-sb-track"><div class="p1-sb-fill" style="width:28%;"></div></div>
+                    <span class="p1-sb-num">$5.39 \times 10^{8}$</span>
+                  </div>
+                  <div class="p1-sbar-row">
+                    <span class="p1-sb-lbl">$K = 8$ (4.1%)</span>
+                    <div class="p1-sb-track"><div class="p1-sb-fill" style="width:56%;"></div></div>
+                    <span class="p1-sb-num">$6.97 \times 10^{17}$</span>
+                  </div>
+                  <div class="p1-sbar-row hi">
+                    <span class="p1-sb-lbl"><strong>$K = 16$ 主实验</strong></span>
+                    <div class="p1-sb-track"><div class="p1-sb-fill red" style="width:100%;"></div></div>
+                    <span class="p1-sb-num red">$9.35 \times 10^{35}$</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right: QAP Visual Structural Equivalence Diagram (Replaces 4-row prose table!) -->
+              <div class="p1-qap-card">
+                <div class="p1-sc-head">
+                  <span>理论难度：归约自强 NP-hard 二次指派问题 (QAP)</span>
+                  <span class="report-note-badge">完整归约证明见报告</span>
+                </div>
+
+                <div class="p1-qap-visual">
+                  <!-- Left Box: Classic QAP -->
+                  <div class="p1-qap-side">
+                    <div class="p1-qs-title">经典 QAP（强 NP-hard）</div>
+                    <svg viewBox="0 0 220 96" class="p1-qap-svg">
+                      <rect x="8" y="10" width="66" height="24" rx="6" fill="#e2e8f0" stroke="#94a3b8" />
+                      <text x="41" y="26" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">工厂 u</text>
+                      <rect x="8" y="60" width="66" height="24" rx="6" fill="#e2e8f0" stroke="#94a3b8" />
+                      <text x="41" y="76" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">工厂 v</text>
+
+                      <rect x="146" y="10" width="66" height="24" rx="6" fill="#dbeafe" stroke="#60a5fa" />
+                      <text x="179" y="26" text-anchor="middle" font-size="11" font-weight="800" fill="#1e40af">地皮 i</text>
+                      <rect x="146" y="60" width="66" height="24" rx="6" fill="#dbeafe" stroke="#60a5fa" />
+                      <text x="179" y="76" text-anchor="middle" font-size="11" font-weight="800" fill="#1e40af">地皮 j</text>
+
+                      <line x1="74" y1="22" x2="146" y2="22" stroke="#2563eb" stroke-width="2" />
+                      <line x1="74" y1="72" x2="146" y2="72" stroke="#2563eb" stroke-width="2" />
+                      <path d="M 41 34 Q 18 47 41 60" fill="none" stroke="#d97706" stroke-width="1.8" stroke-dasharray="3 2" />
+                      <path d="M 179 34 Q 202 47 179 60" fill="none" stroke="#d97706" stroke-width="1.8" stroke-dasharray="3 2" />
+                      <text x="110" y="16" text-anchor="middle" font-size="10" font-weight="800" fill="#2563eb">x_iu = 1</text>
+                      <text x="110" y="51" text-anchor="middle" font-size="10" font-weight="700" fill="#b45309">货运 A_uv × 距离 B_ij</text>
+                      <text x="110" y="88" text-anchor="middle" font-size="10" font-weight="800" fill="#2563eb">x_jv = 1</text>
+                    </svg>
+                    <div class="p1-qs-obj">目标：$\text{tr}(A X^\top B X)$</div>
+                  </div>
+
+                  <!-- Center Equivalence -->
+                  <div class="p1-qap-eq">
+                    <div class="p1-qe-sym">$\equiv$</div>
+                    <div class="p1-qe-lbl">同为置换矩阵 $X$<br />+ 两两配对耦合</div>
+                  </div>
+
+                  <!-- Right Box: Our Patch Problem -->
+                  <div class="p1-qap-side ours">
+                    <div class="p1-qs-title" style="color:#1d4ed8;">本文图像块置换问题</div>
+                    <svg viewBox="0 0 220 106" class="p1-qap-svg">
+                      <text x="110" y="12" text-anchor="middle" font-size="10" font-weight="800" fill="#dc2626">一个萝卜一个坑 (双射 X)</text>
+                      <rect x="8" y="20" width="66" height="24" rx="6" fill="#dbeafe" stroke="#3b82f6" />
+                      <text x="41" y="36" text-anchor="middle" font-size="11" font-weight="800" fill="#1e40af">Patch u</text>
+                      <rect x="8" y="60" width="66" height="24" rx="6" fill="#dbeafe" stroke="#3b82f6" />
+                      <text x="41" y="76" text-anchor="middle" font-size="11" font-weight="800" fill="#1e40af">Patch v</text>
+
+                      <rect x="146" y="20" width="66" height="24" rx="6" fill="#fee2e2" stroke="#f87171" />
+                      <text x="179" y="36" text-anchor="middle" font-size="11" font-weight="800" fill="#991b1b">槽位 Pos i</text>
+                      <rect x="146" y="60" width="66" height="24" rx="6" fill="#fee2e2" stroke="#f87171" />
+                      <text x="179" y="76" text-anchor="middle" font-size="11" font-weight="800" fill="#991b1b">槽位 Pos j</text>
+
+                      <line x1="74" y1="32" x2="146" y2="72" stroke="#dc2626" stroke-width="2.2" />
+                      <line x1="74" y1="72" x2="146" y2="32" stroke="#dc2626" stroke-width="2.2" />
+                      <path d="M 179 44 Q 204 52 179 60" fill="none" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="3 2" />
+                      <text x="110" y="99" text-anchor="middle" font-size="10" font-weight="700" fill="#991b1b">内容 × Self-Attention 耦合</text>
+                    </svg>
+                    <div class="p1-qs-obj">目标：$\mathcal{L}(f(XP))$（二阶特例 $\equiv$ QAP）</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bottom Half: 3 Crisp Visual Blocker Cards -> Green Heuristic Dual-Route Strip -->
+            <div class="p1-why-grid">
+              <div class="p1-blocker-card">
+                <div class="p1-bc-top">
+                  <span class="status-no">✕ MILP 求解器</span>
+                  <span class="p1-bc-sub">Gurobi / CPLEX</span>
+                </div>
+                <div class="p1-bc-key">12 层高度非线性非凸</div>
+                <div class="p1-bc-tag">Softmax / GELU 无法线性化建模</div>
+              </div>
+
+              <div class="p1-blocker-card">
+                <div class="p1-bc-top">
+                  <span class="status-no">✕ 动态规划 DP</span>
+                  <span class="p1-bc-sub">子集状态递推</span>
+                </div>
+                <div class="p1-bc-key">全局注意力两两耦合</div>
+                <div class="p1-bc-tag">无最优子结构 · $O(2^{196})$ 状态爆炸</div>
+              </div>
+
+              <div class="p1-blocker-card">
+                <div class="p1-bc-top">
+                  <span class="status-no">✕ 梯度下降优化</span>
+                  <span class="p1-bc-sub">PGD / 连续松弛</span>
+                </div>
+                <div class="p1-bc-key">整块位置交换完全离散</div>
+                <div class="p1-bc-tag">0-1 置换不可导 · 软松弛重影失真</div>
+              </div>
+            </div>
+
+            <div class="p1-route-bar">
+              <div class="p1-rb-label">✓ 转向离散可行域启发式搜索</div>
+              <div class="p1-rb-arrow">→</div>
+              <div class="p1-rb-pill sa"><strong>路线一 · 保界模拟退火 SA</strong><span>毕梓煊 →</span></div>
+              <div class="p1-rb-pill ga"><strong>路线二 · 稀疏混合遗传算法</strong><span>汪鑫 →</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SLIDE 5 (Member 2 - Page 1): 保界稀疏邻域三算子 ==================== -->
+        <section class="slide" data-slide="4">
+          <div class="slide-top">
+            <span class="section-pill part2-pill">路线一 · 模拟退火 (SA)</span>
+            <span class="page-num">05 / 10</span>
+          </div>
+          <h2 class="slide-title">怎样保证错位块数不超过 $K$？</h2>
+
+          <!-- 承接上一位同学的数学模型 -->
+          <div class="sa-handoff-strip">
+            <div class="sa-handoff-item">
+              <span class="sa-h-tag prob-a">Problem A</span>
+              <span>固定 $k \le K$，最大化错对分差 $\mathcal{L}$</span>
+            </div>
+            <div class="sa-handoff-item">
+              <span class="sa-h-tag prob-b">Problem B</span>
+              <span>要求 $\mathcal{L} > 0$，最小化错位块数 $k$</span>
+            </div>
+          </div>
+
+          <div class="slide-body">
+            <div class="anim-toolbar">
+              <div class="step-tabs" id="saOpTabs">
+                <button class="step-tab active">新增互换</button>
+                <button class="step-tab">更换搭档</button>
+                <button class="step-tab">局部还原</button>
+              </div>
+              <div class="anim-actions">
+                <button class="ctrl-btn" id="saOpReplayBtn">↻ 重播色块动作</button>
+                <button class="ctrl-btn primary" id="saOpNextBtn">下一个动作 ▶</button>
+              </div>
+            </div>
+
+            <div class="sa-op-main-grid">
+              <!-- Left: 14x14 Puzzle Grid Context with Zoomed 2x2 Window -->
+              <div class="sa-context-card">
+                <div class="sa-ctx-head">
+                  <span>$14 \times 14$ 拼图网格</span>
+                </div>
+                <div class="sa-mini14-wrap">
+                  <div class="sa-mini14-grid" id="saMini14Grid"></div>
+                  <div class="sa-zoom-callout">放大 4 个槽位</div>
+                </div>
+              </div>
+
+              <!-- Right: 3 Independent Neighborhood Moves (Before -> Animated After) -->
+              <div class="sa-ops-cards" id="saOpsCards">
+                <!-- Operator 1: Add-Swap -->
+                <div class="sa-op-card active" id="saOpCard0" data-op="0">
+                  <div class="sa-op-top">
+                    <div>
+                      <div class="sa-op-name">Add-Swap</div>
+                      <div class="sa-op-cond">剩余预算至少 2 块</div>
+                    </div>
+                    <div class="sa-k-pill" id="saKPill0">k : 2 → 4</div>
+                  </div>
+                  <div class="sa-ba-stage">
+                    <div class="sa-board-col">
+                      <div class="sa-board-lbl">动作前</div>
+                      <div class="sa-board2x2" id="saBefore0"></div>
+                    </div>
+                    <div class="sa-ba-arrow">→</div>
+                    <div class="sa-board-col">
+                      <div class="sa-board-lbl">动作后</div>
+                      <div class="sa-board2x2 live" id="saAfter0"></div>
+                    </div>
+                  </div>
+                  <div class="sa-op-desc">新增一对互换</div>
+                </div>
+
+                <!-- Operator 2: Replace-Target -->
+                <div class="sa-op-card" id="saOpCard1" data-op="1">
+                  <div class="sa-op-top">
+                    <div>
+                      <div class="sa-op-name">Replace-Target</div>
+                    </div>
+                    <div class="sa-k-pill" id="saKPill1">k : 2 → 2</div>
+                  </div>
+                  <div class="sa-ba-stage">
+                    <div class="sa-board-col">
+                      <div class="sa-board-lbl">动作前</div>
+                      <div class="sa-board2x2" id="saBefore1"></div>
+                    </div>
+                    <div class="sa-ba-arrow">→</div>
+                    <div class="sa-board-col">
+                      <div class="sa-board-lbl">动作后</div>
+                      <div class="sa-board2x2 live" id="saAfter1"></div>
+                    </div>
+                  </div>
+                  <div class="sa-op-desc">更换搭档，块数不变</div>
+                </div>
+
+                <!-- Operator 3: Revert-Step -->
+                <div class="sa-op-card" id="saOpCard2" data-op="2">
+                  <div class="sa-op-top">
+                    <div>
+                      <div class="sa-op-name">Revert-Step</div>
+                    </div>
+                    <div class="sa-k-pill" id="saKPill2">k : 3 → 2</div>
+                  </div>
+                  <div class="sa-ba-stage">
+                    <div class="sa-board-col">
+                      <div class="sa-board-lbl">动作前</div>
+                      <div class="sa-board2x2" id="saBefore2"></div>
+                    </div>
+                    <div class="sa-ba-arrow">→</div>
+                    <div class="sa-board-col">
+                      <div class="sa-board-lbl">动作后</div>
+                      <div class="sa-board2x2 live" id="saAfter2"></div>
+                    </div>
+                  </div>
+                  <div class="sa-op-desc">让原块归位</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="budget-foot-pill" style="font-size:13.2px;padding:7px 14px;">
+              每个位置恰好放一块，始终满足 $k \le K$。
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SLIDE 6 (Member 2 - Page 2): 为什么接受劣解 & 退火准则 ==================== -->
+        <section class="slide" data-slide="5">
+          <div class="slide-top">
+            <span class="section-pill part2-pill">路线一 · 模拟退火 (SA)</span>
+            <span class="page-num">06 / 10</span>
+          </div>
+          <h2 class="slide-title">模拟退火为什么接受降分？</h2>
+
+          <div class="slide-body">
+            <div class="sa-mech-cols">
+              <!-- Left: Bimodal Landscape SVG + 4-Step Pipeline -->
+              <div class="sa-landscape-panel">
+                <div class="panel-label" style="margin-bottom:6px;">
+                  <span>搜索路径示意</span>
+                  <span style="color:#059669;">保留历史最佳解</span>
+                </div>
+
+                <div class="sa-svg-box">
+                  <svg viewBox="0 0 540 245" width="100%" height="100%" aria-label="双峰退火示意曲线">
+                    <defs>
+                      <linearGradient id="hillFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.18" />
+                        <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.01" />
+                      </linearGradient>
+                      <marker id="arrowGreen" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1 L 9 5 L 0 9 z" fill="#059669" />
+                      </marker>
+                      <marker id="arrowAmber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1 L 9 5 L 0 9 z" fill="#d97706" />
+                      </marker>
+                    </defs>
+
+                    <!-- Axes -->
+                    <line x1="42" y1="212" x2="518" y2="212" stroke="#94a3b8" stroke-width="1.6" />
+                    <line x1="42" y1="212" x2="42" y2="22" stroke="#94a3b8" stroke-width="1.6" />
+                    <text x="280" y="236" text-anchor="middle" font-size="12" font-weight="700" fill="#475569">搜索路径</text>
+                    <text x="16" y="118" text-anchor="middle" font-size="12" font-weight="700" fill="#475569" transform="rotate(-90 16 118)">错对分差</text>
+
+                    <!-- Misclassification threshold y=0 dashed line -->
+                    <line x1="42" y1="138" x2="514" y2="138" stroke="#dc2626" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.65" />
+                    <text x="510" y="132" text-anchor="end" font-size="10.5" font-weight="700" fill="#dc2626">翻转阈值 L = 0</text>
+
+                    <!-- Bimodal Curve -->
+                    <path d="M 55 192 C 95 190, 132 112, 175 112 C 216 112, 236 162, 272 162 C 314 162, 355 46, 405 46 C 446 46, 472 105, 498 128 L 498 212 L 55 212 Z" fill="url(#hillFill)" />
+                    <path d="M 55 192 C 95 190, 132 112, 175 112 C 216 112, 236 162, 272 162 C 314 162, 355 46, 405 46 C 446 46, 472 105, 498 128" fill="none" stroke="#2563eb" stroke-width="3.2" stroke-linecap="round" />
+
+                    <!-- Start point -->
+                    <circle cx="55" cy="192" r="5.5" fill="#0f172a" />
+                    <text x="58" y="207" font-size="11" font-weight="700" fill="#0f172a">原图 (k=0)</text>
+
+                    <!-- Greedy Climb arrow stopping at Local Peak 1 -->
+                    <path d="M 68 180 C 102 152, 130 120, 160 113" fill="none" stroke="#64748b" stroke-width="2.2" stroke-dasharray="4 3" marker-end="url(#arrowAmber)" />
+                    <circle cx="175" cy="112" r="6.5" fill="#f59e0b" stroke="#ffffff" stroke-width="2" />
+                    <rect x="92" y="72" width="146" height="28" rx="7" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.4" />
+                    <text x="165" y="90" text-anchor="middle" font-size="11.5" font-weight="800" fill="#b45309">爬山停在局部峰顶</text>
+
+                    <!-- SA Uphill -> Downhill accept -> Higher Peak 2 -->
+                    <path d="M 184 114 C 214 120, 235 153, 263 158" fill="none" stroke="#d97706" stroke-width="2.6" marker-end="url(#arrowAmber)" />
+                    <rect x="202" y="171" width="148" height="28" rx="7" fill="#fff7ed" stroke="#fb923c" stroke-width="1.3" />
+                    <text x="276" y="189" text-anchor="middle" font-size="11" font-weight="800" fill="#c2410c">高温时可接受降分</text>
+
+                    <path d="M 281 156 C 322 132, 355 62, 393 48" fill="none" stroke="#059669" stroke-width="3" marker-end="url(#arrowGreen)" />
+                    <circle cx="405" cy="46" r="8" fill="#059669" stroke="#ffffff" stroke-width="2.2" />
+                    <rect x="362" y="8" width="122" height="29" rx="7" fill="#ecfdf5" stroke="#059669" stroke-width="1.5" />
+                    <text x="423" y="27" text-anchor="middle" font-size="12" font-weight="800" fill="#065f46">SA 到达更高峰</text>
+                  </svg>
+                </div>
+
+                <!-- 4-step workflow loop -->
+                <div class="sa-flow-box">
+                  <div class="sa-flow-steps">
+                    <span class="sa-f-node">生成候选</span>
+                    <span class="sa-f-arr">→</span>
+                    <span class="sa-f-node">模型评分</span>
+                    <span class="sa-f-arr">→</span>
+                    <span class="sa-f-node active">接受或拒绝</span>
+                    <span class="sa-f-arr">→</span>
+                    <span class="sa-f-node">降温</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right: Formulas & Exact Codebase Problem A / B Rules -->
+              <div class="sa-formula-panel">
+                <div class="sa-form-card">
+                  <div class="sa-form-title">
+                    <span>几何降温与接受概率</span>
+                    <span class="sa-param-tag">$T_0 = 1.0 \to T_{\text{end}} = 0.01$</span>
+                  </div>
+                  <div class="sa-eq-row">
+                    <div>$$T_t = T_0 \left(\frac{T_{\text{end}}}{T_0}\right)^{\frac{t}{Q - 1}}, \qquad p_{\mathrm{accept}} = \begin{cases} 1, & P' \succeq P \\ \exp(\Delta / T_t), & P' \prec P \end{cases}$$</div>
+                  </div>
+                </div>
+
+                <div class="sa-ab-card prob-a">
+                  <div class="sa-ab-head">
+                    <span class="sa-h-tag prob-a">Problem A</span>
+                    <span>固定 $K=16$，持续提高分差</span>
+                  </div>
+                  <div class="sa-ab-route">
+                    $\Delta = \mathcal{L}(P') - \mathcal{L}(P)$，返回分差最高的排列。
+                  </div>
+                </div>
+
+                <div class="sa-ab-card prob-b">
+                  <div class="sa-ab-head">
+                    <span class="sa-h-tag prob-b">Problem B</span>
+                    <span>先让模型分错，再减少错位块</span>
+                  </div>
+                  <div class="sa-ab-route">
+                    首次分错前提高 $\mathcal{L}$，分错后优先减小 $k$。返回错位最少的成功解。
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SLIDE 7 (Member 2 - Page 3): 定向搜索结果与退火消融 ==================== -->
+        <section class="slide" data-slide="6">
+          <div class="slide-top">
+            <span class="section-pill part2-pill">路线一 · 模拟退火 (SA)</span>
+            <span class="page-num">07 / 10</span>
+          </div>
+          <h2 class="slide-title">定向搜索把准确率降到了多少？</h2>
+
+          <div class="slide-body">
+            <div class="sa-res-cols">
+              <!-- Left: K-Sweep Plot + 3 Highlighted Readings -->
+              <div class="sa-chart-card">
+                <div class="panel-label" style="margin-bottom:6px;">
+                  <span>不同错位上限 $K$ 下的分类准确率</span>
+                  <span>每图 2,000 次查询</span>
+                </div>
+                <div class="sa-plot-wrap">
+                  <img src="assets/sa_k_sweep.png" alt="SA K-Sweep Accuracy Curve" />
+                </div>
+                <div class="sa-readings-row">
+                  <div class="sa-read-pill">
+                    <div class="sa-r-k">$K = 16$</div>
+                    <div class="sa-r-val">SA <strong style="color:#dc2626;">38%</strong></div>
+                  </div>
+                  <div class="sa-read-pill danger">
+                    <div class="sa-r-k">$K = 32$</div>
+                    <div class="sa-r-val">随机 <strong>88%</strong>，SA <strong style="color:#dc2626;">16%</strong></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right: Annealing Ablation Card + Handoff to Member 3 -->
+              <div class="sa-ablation-col">
+                <div class="sa-abl-card">
+                  <div class="sa-abl-header">
+                    <span class="sa-abl-badge">退火消融</span>
+                    <span>SA 与无退火爬山</span>
+                  </div>
+
+                  <!-- Hero metric: Problem B Median k* -->
+                  <div class="sa-abl-hero">
+                    <div class="sa-abl-hero-lbl">Problem B 最少错位块数（中位数）</div>
+                    <div class="sa-kstar-compare">
+                      <div class="sa-kstar-box win">
+                        <div class="k-method">SA</div>
+                        <div class="k-num">10 <span>块</span></div>
+                      </div>
+                      <div class="sa-vs-tag">vs</div>
+                      <div class="sa-kstar-box">
+                        <div class="k-method">爬山</div>
+                        <div class="k-num">12 <span>块</span></div>
+                      </div>
+                    </div>
+                    <div class="sa-pval-banner">
+                      配对 Wilcoxon <strong>$p = 0.006$</strong>
+                    </div>
+                  </div>
+
+                  <!-- Problem A ablation summary -->
+                  <div class="sa-abl-suba">
+                    <div class="sa-suba-head">
+                      <span>Problem A 平均最大分差</span>
+                      <span class="sa-p-chip">$p = 0.019$</span>
+                    </div>
+                    <div class="sa-abl-margin">SA <strong>1.443</strong>，爬山 <strong>1.290</strong></div>
+                  </div>
+                </div>
+
+                <!-- Smooth Handoff to Member 3 -->
+                <div class="sa-next-handoff">
+                  <div class="sa-nh-text">SA 串行查询约 <strong>16.85 秒/图</strong>。下一部分看 GPU 批处理。</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SLIDE 8 (Part 3 - Page 1): 什么是稀疏混合遗传算法 ==================== -->
+        <section class="slide p3-slide" data-slide="7">
+          <div class="slide-top">
+            <span class="section-pill">05 方法二 · 稀疏混合遗传算法</span>
+            <span class="page-num">08 / 10</span>
+          </div>
+          <h2 class="slide-title">什么是稀疏混合遗传算法？为什么它更适合显卡并行？</h2>
+          <p class="slide-lead">
+            针对模拟退火“一次只试 1 个解、单图耗时近 17 秒”的瓶颈：把<strong>多条搜索路线打包一起算</strong>，下面拆解它的三个核心词。
+          </p>
+
+          <div class="slide-body p3-body">
+            <!-- Top Row: 3 Plain-Language Concept Cards -->
+            <div class="p3-concept-grid">
+              <div class="p3-concept-card">
+                <div class="p3-cc-tag blue-soft">GA · 遗传算法</div>
+                <div class="p3-cc-title">并行养一群方案，优胜劣汰</div>
+                <div class="p3-cc-desc">
+                  不像退火单打独斗，同时维护 <strong>32 个方案</strong>，<br />
+                  交给显卡一次算完，留优汰劣继续演化。
+                </div>
+                <div class="p3-cc-foot blue-soft">解决：单链串行太慢的问题</div>
+              </div>
+
+              <div class="p3-concept-card highlight">
+                <div class="p3-cc-tag blue-solid">Sparse · 保界稀疏</div>
+                <div class="p3-cc-title">按“互换块对”拼装，绝不越界</div>
+                <div class="p3-cc-desc">
+                  只换少量块时，传统交叉会乱动原位块；<br />
+                  把好方案的<strong>互换块对无冲突拼接</strong>，天然合法。
+                </div>
+                <div class="p3-cc-foot blue-soft">核心：不超预算、零修复损耗</div>
+              </div>
+
+              <div class="p3-concept-card">
+                <div class="p3-cc-tag green-soft">Memetic · 局部精修</div>
+                <div class="p3-cc-title">混合含义：先大步拼装再微调</div>
+                <div class="p3-cc-desc">
+                  全局拼装间隙围绕最优解再试（<strong>攻得更狠</strong>），<br />
+                  并逐块删掉多余改动（<strong>用更少块搞错</strong>）。
+                </div>
+                <div class="p3-cc-foot green-soft">补齐：遗传算法局部不够细</div>
+              </div>
+            </div>
+
+            <!-- Bottom Comparison Shell: Traditional Cut vs Ours Animated Disjoint Pair Packing -->
+            <div class="p3-compare-shell">
+              <div class="p3-trad-card">
+                <div class="p3-trad-badge">传统遗传交叉（随机切拼）</div>
+                <ul class="p3-trad-list">
+                  <li>① 随机切段拼接：原本不动的块被大面积打乱，超出换块预算，被迫随机改回</li>
+                  <li>② 随机改回的代价：刚搜到的敏感块被撤回，搜索效率大打折扣</li>
+                </ul>
+                <div class="p3-trad-callout">
+                  <div class="p3-trad-big">96 块</div>
+                  <div class="p3-trad-sub">才能搞错模型（中位数）</div>
+                </div>
+              </div>
+
+              <div class="p3-ours-card" id="p3CrossCard" data-step="0">
+                <div class="p3-ours-head">
+                  <div class="p3-ours-title-wrap">
+                    <span class="p3-badge-blue">本文做法</span>
+                    <h3 class="p3-ours-title">把两个好方案的“互换块对”无冲突挑进新方案（以限换 4 块为例）</h3>
+                  </div>
+                  <div class="p3-step-ctrls" role="group" aria-label="拼装演示步骤控制">
+                    <button type="button" class="p3-ctrl-mini" id="p3CrossResetBtn" aria-label="重置演示步骤">↻</button>
+                    <div class="p3-mini-tabs" id="p3CrossTabs">
+                      <button type="button" class="p3-ctrl-mini" data-p3-goto="1" aria-pressed="false" aria-label="步骤 1：选入 A 互换 B">①</button>
+                      <button type="button" class="p3-ctrl-mini" data-p3-goto="2" aria-pressed="false" aria-label="步骤 2：选入 F 互换 G">②</button>
+                      <button type="button" class="p3-ctrl-mini" data-p3-goto="3" aria-pressed="false" aria-label="步骤 3：跳过冲突块对并显示结论">③</button>
+                    </div>
+                    <button type="button" class="p3-ctrl-mini primary" id="p3CrossNextBtn">下一步 ▶</button>
+                  </div>
+                </div>
+
+                <div class="p3-flow-grid" id="p3FlowStage">
+                  <!-- Col 1: Parents A & B -->
+                  <div class="p3-parents-col">
+                    <div class="p3-parent-box">
+                      <div class="p3-parent-lbl">方案 A（拆出 2 对）</div>
+                      <div class="p3-parent-pairs">
+                        <span class="p3-pair-chip halo-ok" data-halo-step="1">
+                          <span class="ptile pA">A</span><span class="p3-arr">↔</span><span class="ptile pB">B</span>
+                        </span>
+                        <span class="p3-plus">+</span>
+                        <span class="p3-pair-chip halo-skip" data-halo-step="3">
+                          <span class="ptile pC">C</span><span class="p3-arr">↔</span><span class="ptile pD">D</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div class="p3-parent-box">
+                      <div class="p3-parent-lbl">方案 B（拆出 2 对）</div>
+                      <div class="p3-parent-pairs">
+                        <span class="p3-pair-chip halo-skip" data-halo-step="3">
+                          <span class="ptile pC">C</span><span class="p3-arr">↔</span><span class="ptile pE">E</span>
+                        </span>
+                        <span class="p3-plus">+</span>
+                        <span class="p3-pair-chip halo-ok" data-halo-step="2">
+                          <span class="ptile pF">F</span><span class="p3-arr">↔</span><span class="ptile pG">G</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Col 2: 3 Decision Step Pills -->
+                  <div class="p3-steps-col">
+                    <div class="p3-step-pill ok" data-reveal-step="1">
+                      <div class="p3-sp-main">① 选入 A ↔ B</div>
+                      <div class="p3-sp-sub">不撞块 · 占 2/4 块 ✓</div>
+                    </div>
+                    <div class="p3-step-pill ok" data-reveal-step="2">
+                      <div class="p3-sp-main">② 选入 F ↔ G</div>
+                      <div class="p3-sp-sub">不撞块 · 占 4/4 块 ✓</div>
+                    </div>
+                    <div class="p3-step-pill skip" data-reveal-step="3">
+                      <div class="p3-sp-main">③ 跳过 C ↔ D / E</div>
+                      <div class="p3-sp-sub">已满额且 C 冲突 ×</div>
+                    </div>
+                    <span>其余图像块保持原位</span>
+                  </div>
+
+                  <!-- Col 3: Flow Arrow -->
+                  <div class="p3-flow-arrow" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                      <path d="M4 12H18M18 12L12 6M18 12L12 18" stroke="#2563eb" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </div>
+
+                  <!-- Col 4: Offspring Result -->
+                  <div class="p3-offspring-box">
+                    <div class="p3-off-title">新方案（天然合法 · 限 4 块）</div>
+                    <div class="p3-offspring-pairs">
+                      <span class="p3-off-part" data-reveal-step="1">
+                        <span class="ptile lg pA">A</span><span class="p3-arr">↔</span><span class="ptile lg pB">B</span>
+                      </span>
+                      <span class="p3-off-part" data-reveal-step="2">
+                        <span class="p3-plus">+</span><span class="ptile lg pF">F</span><span class="p3-arr">↔</span><span class="ptile lg pG">G</span>
+                      </span>
+                    </div>
+                    <div class="p3-offspring-foot" data-reveal-step="3">其余图像块全部原位不动</div>
+                  </div>
+                </div>
+
+                <!-- Bottom Payoff Bar -->
+                <div class="p3-payoff-bar" data-reveal-step="3">
+                  实测效果：用互换块对拼装替代传统切拼，搞错模型所需块数中位数从 <strong class="p3-num-red">96 块</strong> 骤降至 <strong class="p3-num-green">11 块</strong>！
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SLIDE 9 (Part 3 - Page 2): 同预算实验对比 ==================== -->
+        <section class="slide p3-slide" data-slide="8">
+          <div class="slide-top">
+            <span class="section-pill">06 实验对比 · 同预算效果与速度</span>
+            <span class="page-num">09 / 10</span>
+          </div>
+          <h2 class="slide-title">同样只问模型 2,000 次，稀疏混合遗传算法与模拟退火谁更强？</h2>
+          <p class="slide-lead">
+            在 100 张 ImageNet 干净图片上实测：<strong>两者攻破率几乎打平（67% vs 68%）</strong>，但稀疏混合遗传算法快了 <strong>11.5 倍</strong>。
+          </p>
+
+          <div class="slide-body p3-body">
+            <!-- Top Symmetrical 2-Chart Row -->
+            <div class="p3-charts-row">
+              <div class="p3-chart-card">
+                <div class="p3-chart-head">
+                  <span class="p3-ch-title">最多换 16 块 · 随查询次数的攻破率</span>
+                  <span class="p3-ch-pill">本文算法前 500 次率先过半</span>
+                </div>
+                <div class="p3-chart-body">
+                  <div class="p3-plot-frame">
+                    <img src="assets/ppt_fig1_fooled_only.png" alt="最多换 16 块时随查询次数变化的攻破率曲线" />
+                  </div>
+                  <div class="p3-side-col">
+                    <div class="p3-side-box">
+                      <div class="p3-sb-title">曲线图例对照</div>
+                      <ul class="p3-legend-list">
+                        <li><span class="p3-swatch brown"></span><strong>稀疏混合遗传 (本文)</strong></li>
+                        <li><span class="p3-swatch green"></span>模拟退火 (SA)</li>
+                        <li><span class="p3-swatch red"></span>传统切拼遗传</li>
+                        <li><span class="p3-swatch blue"></span>随机打乱 (基线)</li>
+                      </ul>
+                    </div>
+                    <div class="p3-note-box blue">
+                      <div class="p3-nb-axes">横轴：问模型次数<br />纵轴：攻破比例 (%)</div>
+                      <div class="p3-nb-key">棕线前期升温最快，<br />终点 67% 追平 68%</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="p3-chart-card">
+                <div class="p3-chart-head">
+                  <span class="p3-ch-title">最多只换 k 块 · 能攻破多少图片？</span>
+                  <span class="p3-ch-pill">换 2 块破 21% · ≤6 块达 42%</span>
+                </div>
+                <div class="p3-chart-body">
+                  <div class="p3-plot-frame">
+                    <img src="assets/ppt_fig2_kstar_cdf_problem_b.png" alt="允许换块数上限与累计攻破比例分布曲线" />
+                  </div>
+                  <div class="p3-side-col">
+                    <div class="p3-side-box">
+                      <div class="p3-sb-title">核心看点(左上更强)</div>
+                      <ul class="p3-keypts-list">
+                        <li>• 换 2 块即破 <strong class="blue">21%</strong></li>
+                        <li>• ≤ 6 块攻破 <strong class="green">42%</strong></li>
+                        <li>• 传统 ≤6 块仅 <strong class="red">7%</strong></li>
+                      </ul>
+                    </div>
+                    <div class="p3-note-box green">
+                      <div class="p3-nb-axes">横轴：允许换几块 k<br />纵轴：攻破比例 (%)</div>
+                      <div class="p3-nb-key">注：6 块以内棕线与<br />绿线几乎完全重合</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bottom Row: Comparison Table + GPU Speedup Card -->
+            <div class="p3-emp-bottom">
+              <div class="p3-tbl-card">
+                <table class="p3-comp-table">
+                  <caption class="visually-hidden">四种搜索方法同预算效果与耗时对比</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">搜索方法</th>
+                      <th scope="col">限 16 块攻破率</th>
+                      <th scope="col">最少换几块（中位数）</th>
+                      <th scope="col">单图耗时（两任务）</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">随机打乱（基线）</th>
+                      <td>35%</td>
+                      <td>76 块</td>
+                      <td>0.88 / 0.78 秒</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">传统交叉遗传（对照）</th>
+                      <td>60%</td>
+                      <td>96 块</td>
+                      <td>1.06 / 1.05 秒</td>
+                    </tr>
+                    <tr class="row-ours">
+                      <th scope="row">稀疏混合遗传（本文）</th>
+                      <td>67%</td>
+                      <td>11 块</td>
+                      <td>1.46 / 2.31 秒</td>
+                    </tr>
+                    <tr class="row-sa">
+                      <th scope="row">模拟退火（SA）</th>
+                      <td>68%</td>
+                      <td>10 块</td>
+                      <td>16.85 / 16.49 秒</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="p3-speed-card">
+                <div class="p3-speed-hero">
+                  <div class="p3-sh-sub">显卡批处理提速（两类任务均大幅提速）</div>
+                  <div class="p3-sh-val">11.5× / 7.1× <span>更快</span></div>
+                </div>
+                <ul class="p3-speed-notes">
+                  <li>• 限 16 块：1.46 vs 16.85 秒（快 <strong class="green">11.5 倍</strong>）</li>
+                  <li>• 找最少块：2.31 vs 16.49 秒（快 <strong class="green">7.1 倍</strong>），攻破率近持平</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SLIDE 10 (Part 3 - Page 3): 扩展性与全项目总结 ==================== -->
+        <section class="slide p3-slide" data-slide="9">
+          <div class="slide-top">
+            <span class="section-pill">07 扩展性与总结 · 案例与选型</span>
+            <span class="page-num">10 / 10</span>
+          </div>
+          <h2 class="slide-title">把图切得更细时谁更强？整个项目给我们的核心结论是什么？</h2>
+          <p class="slide-lead">
+            网格加密到 28×28（共 784 块）后，稀疏混合遗传算法攻破率 <strong>74% 反超模拟退火</strong>；真实图片仅对调 2 块即误判。
+          </p>
+
+          <div class="slide-body p3-body">
+            <!-- Top Row: Scalability Plot + 784-Grid Overtake Card -->
+            <div class="p3-scale-top">
+              <div class="p3-chart-card">
+                <div class="p3-chart-head">
+                  <span class="p3-ch-title">切块变细（49 → 196 → 784 块）：攻破率与耗时</span>
+                  <span class="p3-ch-pill">50 张图多尺度 · 限 16 块</span>
+                </div>
+                <div class="p3-inline-legend">
+                  <span><span class="p3-swatch brown"></span>棕: 稀疏混合遗传(本文)</span>
+                  <span><span class="p3-swatch green"></span>绿: 模拟退火(SA)</span>
+                  <span><span class="p3-swatch red"></span>红: 传统遗传</span>
+                  <span><span class="p3-swatch blue"></span>蓝: 随机打乱</span>
+                </div>
+                <div class="p3-plot-frame scale">
+                  <img src="assets/ppt_fig3_fooled_time_only.png" alt="49 到 784 块多尺度攻破率与单图耗时曲线" />
+                </div>
+              </div>
+
+              <div class="p3-grid784-card">
+                <div class="p3-g7-head">
+                  <span class="p3-g7-badge">784 块细网格</span>
+                  <span class="p3-g7-subhead">搜索空间更大，并行优势全面显现</span>
+                </div>
+                <div class="p3-g7-box win">
+                  <div class="p3-g7-metric">
+                    <span class="p3-g7-num green">74%</span>
+                    <span class="p3-g7-cmp">反超模拟退火（68%）</span>
+                  </div>
+                  <div class="p3-g7-desc">网格越细单链越难搜全，并行种群更容易找到突破口</div>
+                </div>
+                <div class="p3-g7-box">
+                  <div class="p3-g7-metric">
+                    <span class="p3-g7-num blue">1.2 秒</span>
+                    <span class="p3-g7-cmp">比退火（10.7 秒）快近 10 倍</span>
+                  </div>
+                  <div class="p3-g7-desc">显卡批处理耗时几乎不受网格变细影响（50 图多尺度测试）</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bottom Row: 3-Panel Reel Case + 3 Whole-Project Takeaways -->
+            <div class="p3-scale-bot">
+              <div class="p3-case-card">
+                <div class="p3-case-title">真实案例：仅对调 2 块（99% 画面不动）就认错</div>
+                <div class="p3-reel-row">
+                  <div class="p3-reel-item">
+                    <div class="p3-reel-frame ok">
+                      <img src="assets/reel_a.png" alt="原图渔线轮样本" />
+                    </div>
+                    <div class="p3-reel-cap ok">① 原图<br />渔线轮 · 57.9% ✓</div>
+                  </div>
+                  <div class="p3-reel-item">
+                    <div class="p3-reel-frame amber">
+                      <img src="assets/reel_c.png" alt="将相同两块涂灰后的样本" />
+                      <span class="p3-patch-box amber" style="left:14.18%;top:14.18%;width:7.38%;height:7.38%;"></span>
+                      <span class="p3-patch-box amber" style="left:42.70%;top:14.18%;width:7.38%;height:7.38%;"></span>
+                    </div>
+                    <div class="p3-reel-cap amber">② 涂灰这 2 块<br />仍认渔线轮 · 34.0% ✓</div>
+                  </div>
+                  <div class="p3-reel-item">
+                    <div class="p3-reel-frame bad">
+                      <img src="assets/reel_d.png" alt="对调两块后模型误判为步枪" />
+                      <span class="p3-patch-box red" style="left:14.18%;top:14.18%;width:7.38%;height:7.38%;"></span>
+                      <span class="p3-patch-box red" style="left:42.70%;top:14.18%;width:7.38%;height:7.38%;"></span>
+                    </div>
+                    <div class="p3-reel-cap bad">③ 对调这 2 块<br />误判步枪 · 37.1% ×</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="p3-summary-card">
+                <div class="p3-sum-head">✓ 全项目三点核心结论</div>
+                <div class="p3-sum-list">
+                  <div class="p3-sum-item">
+                    <span class="p3-sum-idx">01 问题发现</span>
+                    <div class="p3-sum-copy">
+                      <strong>随机打乱掩盖了模型的脆弱性</strong>
+                      <span>同样换 16 块：随机打乱 94% 认对，定向搜索骤降至 38%</span>
+                    </div>
+                  </div>
+                  <div class="p3-sum-item">
+                    <span class="p3-sum-idx">02 算法核心</span>
+                    <div class="p3-sum-copy">
+                      <strong>互换块对拼装 + 局部精修高效破局</strong>
+                      <span>无需破坏原位块，将最少换块数中位数从 96 块降至 11 块</span>
+                    </div>
+                  </div>
+                  <div class="p3-sum-item">
+                    <span class="p3-sum-idx">03 场景选型</span>
+                    <div class="p3-sum-copy">
+                      <strong>求单图极限选退火，求快或大网格选混合遗传</strong>
+                      <span>限 16 块提速 11.5 倍，784 块细网格攻破率反超至 74%</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="nav-dock" aria-label="幻灯片导航">
+      <button class="nav-btn" id="prevSlideBtn">← 上一页</button>
+      <div class="nav-dots" id="navDots"></div>
+      <button class="nav-btn" id="nextSlideBtn">下一页 →</button>
+    </nav>
+  </div>
+
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="vendor/katex/auto-render.min.js"></script>
+  <script defer src="slides.js"></script>
+</body>
+</html>
