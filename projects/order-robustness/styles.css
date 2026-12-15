@@ -2195,7 +2195,7 @@ html, body {
 
 .sa-plot-wrap img {
   max-width: 100%;
-  max-height: 345px;
+  max-height: 430px;
   object-fit: contain;
   display: block;
 }
@@ -2249,12 +2249,12 @@ html, body {
   background: #ffffff;
   border: 1.5px solid var(--border-strong);
   border-radius: 14px;
-  padding: 14px 16px;
+  padding: 18px 18px;
   display: flex;
   flex-direction: column;
-  gap: 11px;
-  flex: 1;
-  justify-content: space-between;
+  gap: 14px;
+  flex: 1.05;
+  justify-content: center;
 }
 
 .sa-abl-header {
@@ -2278,11 +2278,11 @@ html, body {
 .sa-abl-hero {
   background: linear-gradient(135deg, #ecfdf5 0%, #f8fafc 100%);
   border: 1.5px solid #6ee7b7;
-  border-radius: 11px;
-  padding: 11px 13px;
+  border-radius: 12px;
+  padding: 15px 16px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 12px;
 }
 
 .sa-abl-hero-lbl {
@@ -2425,27 +2425,81 @@ html, body {
   color: #065f46;
 }
 
-.sa-next-handoff {
-  background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
-  border: 1.5px solid #93c5fd;
-  border-radius: 12px;
-  padding: 10px 14px;
+.sa-serial-bottleneck {
+  background: linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%);
+  border: 2px solid #dc2626;
+  border-radius: 14px;
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  justify-content: center;
+  gap: 11px;
+  flex: 0.95;
+  box-shadow: 0 8px 20px rgba(220, 38, 38, 0.08);
 }
 
-.sa-nh-tag {
-  font-size: 11.2px;
+.sa-sb-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14.5px;
+  font-weight: 850;
+  color: #991b1b;
+}
+
+.sa-sb-badge {
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 12px;
   font-weight: 800;
-  color: var(--primary-dark);
-  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 6px;
+  flex-shrink: 0;
 }
 
-.sa-nh-text {
+.sa-sb-metric {
+  background: #ffffff;
+  border: 1.5px solid #fca5a5;
+  border-radius: 11px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sa-sb-time {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 28px;
+  font-weight: 850;
+  color: #dc2626;
+  line-height: 1.1;
+}
+
+.sa-sb-time span {
+  font-family: "Noto Sans SC", sans-serif;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #b91c1c;
+}
+
+.sa-sb-q {
   font-size: 12.5px;
-  color: var(--ink-body);
-  line-height: 1.42;
+  font-weight: 700;
+  color: #991b1b;
+  background: #fee2e2;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.sa-sb-handoff {
+  font-size: 13px;
+  color: #7f1d1d;
+  line-height: 1.45;
+}
+
+.sa-sb-handoff strong {
+  color: #dc2626;
 }
 
 /* ================= PART 3 (SLIDES 8–10): SPARSE MEMETIC GA ================= */

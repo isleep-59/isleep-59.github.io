@@ -819,32 +819,22 @@
             <span class="section-pill part2-pill">路线一 · 模拟退火 (SA)</span>
             <span class="page-num">07 / 10</span>
           </div>
-          <h2 class="slide-title">定向搜索把准确率降到了多少？</h2>
+          <h2 class="slide-title">定向搜索能达到多高的攻击成功率？</h2>
 
           <div class="slide-body">
             <div class="sa-res-cols">
-              <!-- Left: K-Sweep Plot + 3 Highlighted Readings -->
+              <!-- Left: K-Sweep ASR Plot -->
               <div class="sa-chart-card">
-                <div class="panel-label" style="margin-bottom:6px;">
-                  <span>不同错位上限 $K$ 下的分类准确率</span>
+                <div class="panel-label" style="margin-bottom:4px;">
+                  <span>不同错位上限 $K$ 下的攻击成功率 (ASR)</span>
                   <span>每图 2,000 次查询</span>
                 </div>
                 <div class="sa-plot-wrap">
-                  <img src="assets/sa_k_sweep.png" alt="SA K-Sweep Accuracy Curve" />
-                </div>
-                <div class="sa-readings-row">
-                  <div class="sa-read-pill">
-                    <div class="sa-r-k">$K = 16$</div>
-                    <div class="sa-r-val">SA <strong style="color:#dc2626;">38%</strong></div>
-                  </div>
-                  <div class="sa-read-pill danger">
-                    <div class="sa-r-k">$K = 32$</div>
-                    <div class="sa-r-val">随机 <strong>88%</strong>，SA <strong style="color:#dc2626;">16%</strong></div>
-                  </div>
+                  <img src="assets/sa_k_sweep.png" alt="SA K-Sweep Attack Success Rate Curve" />
                 </div>
               </div>
 
-              <!-- Right: Annealing Ablation Card + Handoff to Member 3 -->
+              <!-- Right: Annealing Ablation Card + Red Serial Bottleneck Box -->
               <div class="sa-ablation-col">
                 <div class="sa-abl-card">
                   <div class="sa-abl-header">
@@ -866,24 +856,22 @@
                         <div class="k-num">12 <span>块</span></div>
                       </div>
                     </div>
-                    <div class="sa-pval-banner">
-                      配对 Wilcoxon <strong>$p = 0.006$</strong>
-                    </div>
-                  </div>
-
-                  <!-- Problem A ablation summary -->
-                  <div class="sa-abl-suba">
-                    <div class="sa-suba-head">
-                      <span>Problem A 平均最大分差</span>
-                      <span class="sa-p-chip">$p = 0.019$</span>
-                    </div>
-                    <div class="sa-abl-margin">SA <strong>1.443</strong>，爬山 <strong>1.290</strong></div>
                   </div>
                 </div>
 
-                <!-- Smooth Handoff to Member 3 -->
-                <div class="sa-next-handoff">
-                  <div class="sa-nh-text">SA 串行查询约 <strong>16.85 秒/图</strong>。下一部分看 GPU 批处理。</div>
+                <!-- Red Serial Bottleneck Card (Leads directly into Part 3 GPU Batching) -->
+                <div class="sa-serial-bottleneck">
+                  <div class="sa-sb-head">
+                    <span class="sa-sb-badge">效率瓶颈</span>
+                    <span>单链串行查询，无法 GPU 批处理</span>
+                  </div>
+                  <div class="sa-sb-metric">
+                    <span class="sa-sb-time">16.85 <span>秒 / 图</span></span>
+                    <span class="sa-sb-q">2,000 次逐一串行推理</span>
+                  </div>
+                  <div class="sa-sb-handoff">
+                    每步依赖上一步接受结果 → <strong>下一部分：如何打包并行加速？</strong>
+                  </div>
                 </div>
               </div>
             </div>
