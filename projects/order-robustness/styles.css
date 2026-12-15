@@ -4139,8 +4139,8 @@ html, body {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 214px 1.24fr 1fr;
-  gap: 15px;
+  grid-template-columns: 236px 1.28fr 1fr;
+  gap: 16px;
   align-items: stretch;
 }
 
@@ -4148,17 +4148,17 @@ html, body {
   background: var(--surface-soft);
   border: 1.5px solid var(--border-strong);
   border-radius: 15px;
-  padding: 14px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 16px;
 }
 
 .p1-ref-card img {
-  width: 182px;
-  height: 182px;
+  width: 204px;
+  height: 204px;
   border-radius: 11px;
   border: 2px solid #cbd5e1;
 }
@@ -4188,8 +4188,8 @@ html, body {
 }
 
 .p1-canvas-col #swapCanvas {
-  width: 232px;
-  height: 232px;
+  width: 276px;
+  height: 276px;
 }
 
 .p1-live-meter .sim-result-card {
@@ -4465,11 +4465,11 @@ html, body {
   background: var(--surface-soft);
   border: 1.5px solid var(--border-strong);
   border-radius: 18px;
-  padding: 20px 24px;
+  padding: 16px 22px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 14px;
+  gap: 11px;
 }
 
 .p1-mc-head {
@@ -4494,11 +4494,11 @@ html, body {
   background: #ffffff;
   border: 1.5px solid var(--border-subtle);
   border-radius: 14px;
-  padding: 16px 18px;
+  padding: 12px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 9px;
 }
 
 .p1-mat-eq {
@@ -4525,17 +4525,50 @@ html, body {
   color: #b91c1c;
 }
 
+.p1-constraints-box {
+  background: linear-gradient(180deg, #eff6ff 0%, #f8fbff 100%);
+  border: 2px solid #3b82f6;
+  border-radius: 14px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.08);
+}
+
+.p1-cb-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.p1-cb-badge {
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 12.2px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 6px;
+  letter-spacing: 0.02em;
+}
+
+.p1-cb-sub {
+  font-size: 12.8px;
+  font-weight: 800;
+  color: #1e40af;
+}
+
 .p1-c-pills {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
 }
 
 .p1-cp-row {
   background: #ffffff;
-  border: 1px solid var(--border-strong);
-  border-radius: 11px;
-  padding: 12px 16px;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  padding: 9px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;

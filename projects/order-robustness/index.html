@@ -102,7 +102,7 @@
                 <button class="step-tab active">① ViT 切块 → 全局自注意力</button>
                 <button class="step-tab">② 随机打乱 A (16 块 ✓)</button>
                 <button class="step-tab">③ 随机打乱 B (16 块 ✓)</button>
-                <button class="step-tab">④ 特定对调 2 块 (✗) + 新定义</button>
+                <button class="step-tab">④ 特定对调 2 块 (✗)</button>
               </div>
               <div class="anim-actions">
                 <button class="ctrl-btn" id="p1BgReplayBtn">↻ 重播</button>
@@ -315,30 +315,6 @@
                   </div>
                 </div>
               </div>
-
-              <!-- Bottom 4 Keyword Definition Badges (Replaces entire old Slide 4!) -->
-              <div class="p1-def-strip" id="p1DefStrip">
-                <div class="p1-def-pill">
-                  <span class="p1-dp-tag">约束 1</span>
-                  <div class="p1-dp-main">0 像素修改</div>
-                  <div class="p1-dp-sub">纯双射位置重排</div>
-                </div>
-                <div class="p1-def-pill">
-                  <span class="p1-dp-tag">约束 2</span>
-                  <div class="p1-dp-main">错位上限 $k \le K$</div>
-                  <div class="p1-dp-sub">主实验 $K = 16 / 196$</div>
-                </div>
-                <div class="p1-def-pill">
-                  <span class="p1-dp-tag">约束 3</span>
-                  <div class="p1-dp-main">推理预算 $\le Q$</div>
-                  <div class="p1-dp-sub">$Q = 2,000$ 次前向/图</div>
-                </div>
-                <div class="p1-def-pill metric">
-                  <span class="p1-dp-tag">鲁棒性指标</span>
-                  <div class="p1-dp-main">$\text{ASR}\uparrow$ · 最少块数 $k^*\downarrow$</div>
-                  <div class="p1-dp-sub">攻破比例越高 / $k^*$ 越小越脆弱</div>
-                </div>
-              </div>
             </div>
           </div>
         </section>
@@ -370,18 +346,24 @@
                   </div>
                 </div>
 
-                <div class="p1-c-pills">
-                  <div class="p1-cp-row">
-                    <span class="p1-cp-eq">$x_{ij} \in \{0, 1\}$</span>
-                    <span class="p1-cp-tag">0-1 二元指派</span>
+                <div class="p1-constraints-box">
+                  <div class="p1-cb-head">
+                    <span class="p1-cb-badge">约束条件</span>
+                    <span class="p1-cb-sub">合法置换矩阵可行域（0 像素修改）</span>
                   </div>
-                  <div class="p1-cp-row">
-                    <span class="p1-cp-eq">$\sum_{j=1}^N x_{ij} = 1,\;\; \sum_{i=1}^N x_{ij} = 1$</span>
-                    <span class="p1-cp-tag">一坑一块 · 双射守恒</span>
-                  </div>
-                  <div class="p1-cp-row">
-                    <span class="p1-cp-eq">$k(X) = N - \sum_{i=1}^N x_{ii}$</span>
-                    <span class="p1-cp-tag">错位块数计数</span>
+                  <div class="p1-c-pills">
+                    <div class="p1-cp-row">
+                      <span class="p1-cp-eq">$x_{ij} \in \{0, 1\}$</span>
+                      <span class="p1-cp-tag">0-1 二元指派</span>
+                    </div>
+                    <div class="p1-cp-row">
+                      <span class="p1-cp-eq">$\sum_{j=1}^N x_{ij} = 1,\;\; \sum_{i=1}^N x_{ij} = 1$</span>
+                      <span class="p1-cp-tag">双射守恒</span>
+                    </div>
+                    <div class="p1-cp-row">
+                      <span class="p1-cp-eq">$k(X) = N - \sum_{i=1}^N x_{ii}$</span>
+                      <span class="p1-cp-tag">错位块数计数</span>
+                    </div>
                   </div>
                 </div>
               </div>
